@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221%22 y=%222%22 width=%2214%22 height=%2212%22 fill=%22none%22 stroke=%22%231f6feb%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<title>dxf2pdf - pagine DXF in PDF A4/A3</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d232b; --muted:#66707c; --line:#dde1e6; --acc:#1f6feb; --acc-bg:#eef4ff; --ok:#1a7f37; --err:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 18px 60px; }
+  header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  #drop { border:2px dashed #b8c0ca; border-radius:10px; padding:26px 16px; text-align:center; cursor:pointer; transition:.15s; }
+  #drop.over { border-color: var(--acc); background:var(--acc-bg); }
+  #drop b { color: var(--acc); }
+  .riga { display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
+  label { display:inline-flex; gap:7px; align-items:center; }
+  select, input[type=number], input[type=text] { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  input[type=number] { width: 64px; }
+  details summary { cursor:pointer; color:var(--muted); margin-top:10px; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:7px; padding:5px 11px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#aab3bd; }
+  button.primario { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); font-size:13px; }
+  #avviso { display:none; background:#fff8e1; border:1px solid #f0d58a; border-radius:8px; padding:8px 12px; margin-top:10px; }
+
+  .file h2 { font-size:16px; margin:0; overflow:hidden; text-overflow:ellipsis; }
+  .file .testa { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .file .azioni { display:flex; gap:8px; align-items:center; }
+  .griglia { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; }
+  .pag { position:relative; border:1px solid var(--line); border-radius:8px; background:#fff; padding:6px; cursor:grab; user-select:none; }
+  .pag.esclusa { opacity:.35; }
+  .pag.trascinata { opacity:.25; }
+  .pag.prima::before, .pag.dopo::after { content:""; position:absolute; top:4px; bottom:4px; width:4px; border-radius:2px; background:var(--acc); }
+  .pag.prima::before { left:-10px; } .pag.dopo::after { right:-10px; }
+  .pag img { display:block; width:100%; height:auto; border:1px solid #eceff2; background:#fff; cursor:zoom-in; }
+  .pag .piede { display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap:4px; }
+  .pag .num { font-weight:700; font-size:17px; min-width:26px; }
+  .pag .info { font-size:12px; color:var(--muted); flex:1; }
+  .pag .piede button { padding:2px 7px; font-size:13px; }
+  .pag input[type=checkbox] { width:16px; height:16px; }
+
+  #vista { position:fixed; inset:0; background:rgba(15,20,25,.88); display:none; flex-direction:column; z-index:10; }
+  #vista.aperta { display:flex; }
+  #vista .barra { display:flex; gap:10px; align-items:center; padding:10px 14px; color:#fff; }
+  #vista .barra .tit { flex:1; font-weight:600; }
+  #vista .barra button { background:#2a323c; color:#fff; border-color:#3a434e; }
+  #vista .area { flex:1; overflow:auto; display:flex; }
+  #vista .area img { margin:auto; background:#fff; box-shadow:0 4px 30px rgba(0,0,0,.5); }
+  pre#log { background:#0f1419; color:#c9d1d9; border-radius:8px; padding:10px 12px; font-size:12.5px; max-height:200px; overflow:auto; margin:0; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>dxf2pdf</h1>
+      <p class="sub">Schemi DXF con tutte le pagine nel model space → PDF con una pagina A4/A3 per ogni cartiglio.</p>
+    </div>
+    <button id="esci" hidden title="Chiude il programma">Chiudi programma</button>
+  </header>
+
+  <div class="card">
+    <div id="drop">Trascina qui i file <b>.dxf</b> oppure <b>clicca per sceglierli</b>
+      <input id="pick" type="file" accept=".dxf,.DXF" multiple hidden>
+    </div>
+    <p class="muted" id="priv">I file vengono elaborati solo sul tuo computer: non vengono caricati su nessun server.</p>
+    <div class="muted" id="stato">Avvio del motore di conversione…</div>
+  </div>
+
+  <div class="card">
+    <div class="riga">
+      <label>Formato
+        <select id="formato"><option value="auto">auto (come la cornice)</option><option>A4</option><option>A3</option></select></label>
+      <label>Margine <input id="margine" type="number" min="0" max="30" step="1" value="5"> mm</label>
+      <label>Ordine automatico
+        <select id="ordine"><option value="righe">per righe</option><option value="colonne">per colonne</option></select></label>
+      <label><input id="bianco_nero" type="checkbox" checked> Bianco e nero</label>
+    </div>
+    <details>
+      <summary>Opzioni avanzate</summary>
+      <div class="riga" style="margin-top:10px">
+        <label><input id="controllo" type="checkbox"> Pagina di controllo in testa</label>
+        <label><input id="qualsiasi_rapporto" type="checkbox"> Cornici di qualsiasi proporzione</label>
+        <label>Blocco cornice <input id="blocco" type="text" placeholder="es. JIS_border*"></label>
+        <label>Layer cornice <input id="layer" type="text" placeholder="es. CARTIGLIO"></label>
+      </div>
+    </details>
+    <div id="avviso">Le opzioni sono cambiate. <button id="aggiorna" class="primario">Aggiorna le anteprime</button></div>
+  </div>
+
+  <div id="files"></div>
+
+  <div class="card"><pre id="log"></pre></div>
+</main>
+
+<div id="vista">
+  <div class="barra">
+    <button id="v_prec" title="Pagina precedente (←)">◀</button>
+    <button id="v_succ" title="Pagina successiva (→)">▶</button>
+    <span class="tit" id="v_tit"></span>
+    <button data-zoom="adatta">Adatta</button>
+    <button data-zoom="1">100%</button>
+    <button data-zoom="2">200%</button>
+    <button data-zoom="4">400%</button>
+    <button id="v_chiudi" title="Chiudi (Esc)">✕</button>
+  </div>
+  <div class="area" id="v_area"><img id="v_img" alt=""></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+# Pubblica la versione web su GitHub Pages a ogni modifica su main.
+# Una volta sola: Settings > Pages > Build and deployment > Source = "GitHub Actions".
+name: Sito web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "dxf2pdf/**"
+      - "tools/build_web.py"
+      - "requirements.txt"
+      - ".github/workflows/sito.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Test
+        run: |
+          pip install -r requirements.txt
+          python tests/test_core.py
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: pyodide-${{ hashFiles('tools/build_web.py') }}
+      - name: Costruisci il sito
+        run: python tools/build_web.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

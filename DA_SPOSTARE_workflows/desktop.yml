@@ -1,0 +1,59 @@
+# Costruisce i programmi per Windows, macOS e Linux.
+# - Avvio manuale (Actions > Programmi desktop > Run workflow): i file restano tra gli "Artifacts" della run.
+# - Push di un tag "v*" (es. v1.0.0): i file vengono pubblicati anche in una Release.
+name: Programmi desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            file: dxf2pdf-windows.exe
+          - os: macos-latest          # Apple Silicon (M1 e successivi)
+            file: dxf2pdf-macos.zip
+          - os: ubuntu-22.04          # glibc vecchia = gira su più distribuzioni
+            file: dxf2pdf-linux.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Test
+        run: python tests/test_core.py
+      - name: Eseguibile
+        run: pyinstaller dxf2pdf.spec --noconfirm
+      - name: Impacchetta (Windows)
+        if: runner.os == 'Windows'
+        run: Copy-Item dist/dxf2pdf.exe ${{ matrix.file }}
+      - name: Impacchetta (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          codesign --force --deep --sign - dist/dxf2pdf.app
+          ditto -c -k --keepParent dist/dxf2pdf.app ${{ matrix.file }}
+      - name: Impacchetta (Linux)
+        if: runner.os == 'Linux'
+        run: tar -C dist -czf ${{ matrix.file }} dxf2pdf
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.file }}

@@ -1,0 +1,14 @@
+# disegni e PDF di lavoro: non finiscono nella repo pubblica
+*.dxf
+*.DXF
+*.pdf
+!tests/**/*.pdf
+
+# build
+_site/
+.cache/
+build/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
